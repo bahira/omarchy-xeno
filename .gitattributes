@@ -1,0 +1,6 @@
+*.sh text eol=lf
+arch/PKGBUILD text eol=lf
+arch/.SRCINFO text eol=lf
+*.qml text eol=lf
+*.json text eol=lf
+*.yml text eol=lf

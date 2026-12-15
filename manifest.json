@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "id": "dev.bahira.xeno",
+  "name": "XENO",
+  "version": "0.1.0",
+  "author": "Romain Abdel-Aal (bahira)",
+  "license": "MIT",
+  "description": "Local XENO BF16, XPv4 exact vector retrieval, XENO-OS VFS, and local LLM endpoint telemetry for Omarchy.",
+  "kinds": [
+    "bar-widget",
+    "panel"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml",
+    "panel": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "XENO",
+    "description": "Compact status pill and detail panel for local OpenAI/llama.cpp endpoints, xeno-xpv4-mcp, xenocodec, and XENO-OS VFS.",
+    "category": "AI",
+    "aliases": [
+      "xeno",
+      "xpv4",
+      "xenofs",
+      "local-ai"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 15,
+      "compactLabel": true,
+      "showEndpointCount": true,
+      "xpv4IndexPath": ""
+    },
+    "schema": [
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Health poll interval (seconds)",
+        "min": 5,
+        "max": 300,
+        "step": 5,
+        "defaultValue": 15
+      },
+      {
+        "key": "compactLabel",
+        "type": "boolean",
+        "label": "Show compact XENO pill label",
+        "defaultValue": true
+      },
+      {
+        "key": "showEndpointCount",
+        "type": "boolean",
+        "label": "Show active local endpoint count in pill",
+        "defaultValue": true
+      },
+      {
+        "key": "xpv4IndexPath",
+        "type": "path",
+        "label": "Default .xpv4 index path",
+        "defaultValue": ""
+      }
+    ]
+  }
+}

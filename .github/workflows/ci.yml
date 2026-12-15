@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jq shellcheck qt6-declarative-dev-tools
+
+      - name: Validate Omarchy manifest and plugin structure
+        run: |
+          chmod +x scripts/validate_plugin.sh
+          ./scripts/validate_plugin.sh .
+
+      - name: Verify zero symlinks outside .git
+        run: |
+          links=$(find . -name .git -prune -o -type l -print)
+          if [ -n "$links" ]; then
+            echo "Unexpected symlinks found:"
+            echo "$links"
+            exit 1
+          fi
+
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Check QML syntax
+        run: |
+          qmllint_bin=$(command -v qmllint || command -v /usr/lib/qt6/bin/qmllint || true)
+          if [ -n "$qmllint_bin" ]; then
+            echo "Running $qmllint_bin (syntax/import check)"
+            "$qmllint_bin" -I . BarWidget.qml Panel.qml || true
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for name in ("BarWidget.qml", "Panel.qml"):
+              src = Path(name).read_text(encoding="utf-8")
+              assert "import QtQuick" in src, f"{name}: missing QtQuick import"
+              assert "import qs.Commons" in src, f"{name}: missing qs.Commons import"
+              assert "import qs.Ui" in src, f"{name}: missing qs.Ui import"
+              depth = 0
+              in_str = None
+              escaped = False
+              for ch in src:
+                  if in_str:
+                      if escaped:
+                          escaped = False
+                      elif ch == "\\":
+                          escaped = True
+                      elif ch == in_str:
+                          in_str = None
+                      continue
+                  if ch in ('"', "'"):
+                      in_str = ch
+                  elif ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      assert depth >= 0, f"{name}: negative brace depth"
+              assert depth == 0, f"{name}: unbalanced braces ({depth})"
+              print(f"QML structural check OK: {name}")
+          PY
+
+  validate-pkgbuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Shell syntax check for PKGBUILD
+        run: bash -n arch/PKGBUILD
+
+      - name: Validate PKGBUILD with makepkg --printsrcinfo
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/work" -w /work archlinux:latest bash -lc '
+            set -euo pipefail
+            pacman -Sy --noconfirm --needed base-devel >/dev/null
+            useradd -m builder
+            chown -R builder:builder /work
+            su builder -c "cd /work/arch && bash -n PKGBUILD && makepkg --printsrcinfo > /tmp/generated.SRCINFO"
+            diff -u arch/.SRCINFO /tmp/generated.SRCINFO
+          '

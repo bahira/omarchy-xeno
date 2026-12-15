@@ -1,0 +1,84 @@
+# Maintainer: Romain Abdel-Aal (bahira) <https://github.com/bahira>
+pkgname=xeno-xpv4-mcp
+pkgver=0.9.1
+pkgrel=1
+_commit=0b96bd5cc90cae221fd3707bbff661250aa411db
+pkgdesc='XENO XPv4 exact vector MCP server, lossless BF16 CLI, and XENO-OS transparent VFS'
+arch=('x86_64' 'aarch64')
+url='https://github.com/bahira/xeno'
+license=('MIT')
+depends=('glibc' 'gcc-libs')
+makedepends=('git' 'gcc')
+provides=('xenofs')
+conflicts=('xenofs')
+source=("xeno::git+https://github.com/bahira/xeno.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/xeno"
+
+  local common_flags=(-O2 -ffp-contract=off -fopenmp -Wall -Wextra -Icore)
+  local simd_flags=()
+  if [[ $CARCH == "x86_64" ]]; then
+    simd_flags=(-mavx2 -mbmi2 -mfma)
+  else
+    simd_flags=(-DXENO_FORCE_SCALAR)
+  fi
+
+  mkdir -p build
+
+  if [[ -f tools/xeno_xpv4_mcp.c ]]; then
+    gcc "${common_flags[@]}" "${simd_flags[@]}" -std=c99 \
+      tools/xeno_xpv4_mcp.c -o build/xeno-xpv4-mcp -lm
+  fi
+
+  if [[ $CARCH == "x86_64" ]]; then
+    gcc -O3 "${simd_flags[@]}" -ffp-contract=off -fopenmp -Icore -shared -fPIC \
+      osfs/libxenofs.c -o build/libxenofs.so -ldl -lm
+    gcc -O3 "${simd_flags[@]}" -ffp-contract=off -fopenmp -Icore \
+      osfs/xenofs_pack.c -o build/xenofs-pack -lm
+    gcc "${common_flags[@]}" "${simd_flags[@]}" -shared -fPIC \
+      osfs/linux/xeno_uffd.c -o build/libxeno_uffd.so -lm -lpthread
+    gcc "${common_flags[@]}" "${simd_flags[@]}" -Icli -Iusecases/part3/external -DUNIFIED4K_LIB \
+      cli/xeno.c cli/xeno_bf16.c cli/miniz/miniz.c cli/miniz/miniz_tdef.c cli/miniz/miniz_tinfl.c \
+      usecases/part3/external/unified4k_selfspec.c -o build/xeno -lm
+  fi
+
+  cat > build/xenofs <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# -eq 0 ]]; then
+  echo "Usage: xenofs <command> [args...]" >&2
+  exit 2
+fi
+if [[ ! -f /usr/lib/libxenofs.so ]]; then
+  echo "xenofs: /usr/lib/libxenofs.so is only built on x86_64 AVX2 hosts" >&2
+  exit 1
+fi
+export LD_PRELOAD="/usr/lib/libxenofs.so${LD_PRELOAD:+:$LD_PRELOAD}"
+exec "$@"
+EOF
+}
+
+package() {
+  cd "${srcdir}/xeno"
+
+  if [[ -f build/xeno-xpv4-mcp ]]; then
+    install -Dm755 build/xeno-xpv4-mcp "${pkgdir}/usr/bin/xeno-xpv4-mcp"
+  fi
+  if [[ -f build/xenofs-pack ]]; then
+    install -Dm755 build/xenofs-pack "${pkgdir}/usr/bin/xenofs-pack"
+  fi
+  if [[ -f build/xeno ]]; then
+    install -Dm755 build/xeno "${pkgdir}/usr/bin/xeno"
+  fi
+  if [[ -f build/libxenofs.so ]]; then
+    install -Dm755 build/libxenofs.so "${pkgdir}/usr/lib/libxenofs.so"
+  fi
+  if [[ -f build/libxeno_uffd.so ]]; then
+    install -Dm755 build/libxeno_uffd.so "${pkgdir}/usr/lib/libxeno_uffd.so"
+  fi
+
+  install -Dm755 build/xenofs "${pkgdir}/usr/bin/xenofs"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

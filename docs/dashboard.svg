@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="omarchy-xeno telemetry dashboard">
+  <defs>
+    <linearGradient id="topacc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.5" stop-color="#3fb950"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="958" height="518" rx="14" fill="#0d1117" stroke="#30363d"/>
+  <rect x="1" y="1" width="958" height="5" rx="3" fill="url(#topacc)"/>
+
+  <text x="36" y="48" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#e6edf3">omarchy-xeno — Quickshell Telemetry &amp; Local AI Stack</text>
+  <text x="36" y="74" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e">Plugin id: dev.bahira.xeno · schemaVersion 1 · BarWidget + KeyboardPanel · Arch PKGBUILD (x86_64 / aarch64)</text>
+
+  <!-- Bar pill preview -->
+  <rect x="36" y="96" width="888" height="44" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="54" y="123" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#8b949e">omarchy-shell bar [right]</text>
+  <rect x="692" y="104" width="216" height="28" rx="6" fill="#1f2937" stroke="#22d3ee"/>
+  <circle cx="710" cy="118" r="4" fill="#3fb950"/>
+  <text x="724" y="123" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" font-weight="700" fill="#e6edf3">XENO · XPv4 · 2</text>
+
+  <!-- KPI Row -->
+  <rect x="36" y="160" width="210" height="82" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="52" y="198" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#3fb950">66.32%</text>
+  <text x="52" y="220" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">BF16 tANS-11 (memcmp == 0)</text>
+
+  <rect x="262" y="160" width="210" height="82" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="278" y="198" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#22d3ee">314x RAM</text>
+  <text x="278" y="220" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">XPv4Mmap 4 KiB paged index</text>
+
+  <rect x="488" y="160" width="210" height="82" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="504" y="198" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#58a6ff">XENO-OS</text>
+  <text x="504" y="220" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">LD_PRELOAD + userfaultfd VFS</text>
+
+  <rect x="714" y="160" width="210" height="82" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="730" y="198" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#a78bfa">local.json</text>
+  <text x="730" y="220" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">llama.cpp / Ollama / XENO probe</text>
+
+  <!-- Panel mockup -->
+  <rect x="36" y="262" width="436" height="218" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="56" y="290" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e6edf3">LOCAL ENDPOINTS (~/.config/omarchy/agents/local.json)</text>
+  <rect x="56" y="306" width="396" height="44" rx="6" fill="#0d1117" stroke="#30363d"/>
+  <circle cx="74" cy="328" r="4" fill="#3fb950"/>
+  <text x="88" y="325" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" font-weight="700" fill="#e6edf3">llama.cpp · qwen3-30b-a3b</text>
+  <text x="88" y="341" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#8b949e">http://127.0.0.1:8080 (probe)</text>
+  <text x="394" y="332" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#3fb950">ONLINE</text>
+
+  <rect x="56" y="360" width="396" height="44" rx="6" fill="#0d1117" stroke="#30363d"/>
+  <circle cx="74" cy="382" r="4" fill="#3fb950"/>
+  <text x="88" y="379" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" font-weight="700" fill="#e6edf3">XENO-HTTP · bf16-xnt</text>
+  <text x="88" y="395" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#8b949e">http://127.0.0.1:8000 (local.json)</text>
+  <text x="394" y="386" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#3fb950">ONLINE</text>
+
+  <rect x="56" y="420" width="124" height="36" rx="6" fill="#1f2937" stroke="#58a6ff"/>
+  <text x="118" y="442" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#e6edf3">Test MCP Health</text>
+  <rect x="192" y="420" width="124" height="36" rx="6" fill="#1f2937" stroke="#30363d"/>
+  <text x="254" y="442" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#e6edf3">Inspect .xpv4</text>
+  <rect x="328" y="420" width="124" height="36" rx="6" fill="#1f2937" stroke="#30363d"/>
+  <text x="390" y="442" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#e6edf3">Copy MCP Config</text>
+
+  <!-- Right card: Telemetry & Arch PKGBUILD -->
+  <rect x="488" y="262" width="436" height="218" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="508" y="290" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e6edf3">XENO-OS &amp; ARCH LINUX PACKAGE</text>
+  <text x="508" y="324" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#8b949e">xeno-xpv4-mcp</text>
+  <text x="664" y="324" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#22d3ee">v1.0.0 · AVX2/BMI2/FMA/OMP</text>
+  <text x="508" y="352" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#8b949e">XPv4 Geometry</text>
+  <text x="664" y="352" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#e6edf3">256 vec/page · 16 vec/chunk · 4096 B</text>
+  <text x="508" y="380" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#8b949e">xenocodec</text>
+  <text x="664" y="380" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#3fb950">Mode 0x07 live RAM + tANS-11</text>
+  <text x="508" y="408" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#8b949e">XENO-OS VFS</text>
+  <text x="664" y="408" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#a78bfa">libxenofs.so + xenofs-pack + uffd</text>
+  <text x="508" y="454" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#8b949e">$ omarchy plugin add https://github.com/bahira/omarchy-xeno --enable</text>
+</svg>

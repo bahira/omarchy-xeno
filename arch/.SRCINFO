@@ -1,0 +1,18 @@
+pkgbase = xeno-xpv4-mcp
+	pkgdesc = XENO XPv4 exact vector MCP server, lossless BF16 CLI, and XENO-OS transparent VFS
+	pkgver = 0.9.1
+	pkgrel = 1
+	url = https://github.com/bahira/xeno
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = git
+	makedepends = gcc
+	depends = glibc
+	depends = gcc-libs
+	provides = xenofs
+	conflicts = xenofs
+	source = xeno::git+https://github.com/bahira/xeno.git#commit=0b96bd5cc90cae221fd3707bbff661250aa411db
+	sha256sums = SKIP
+
+pkgname = xeno-xpv4-mcp
