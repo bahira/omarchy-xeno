@@ -34,25 +34,64 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh
 
-      - name: Check QML syntax
+      - name: Check QML syntax and structure
         run: |
           qmllint_bin=$(command -v qmllint || command -v /usr/lib/qt6/bin/qmllint || true)
           if [ -n "$qmllint_bin" ]; then
-            echo "Running $qmllint_bin (syntax/import check)"
-            "$qmllint_bin" -I . BarWidget.qml Panel.qml || true
+            echo "Running $qmllint_bin (strict syntax check, ignoring external Omarchy modules)"
+            set +e
+            lint_out=$("$qmllint_bin" -I . BarWidget.qml Panel.qml 2>&1)
+            lint_rc=$?
+            set -e
+            printf "%s\n" "$lint_out"
+            python3 - "$lint_rc" "$lint_out" <<'PY'
+          import re, sys
+          rc = int(sys.argv[1])
+          out = sys.argv[2]
+          if rc != 0:
+              bad = [
+                  ln for ln in out.splitlines()
+                  if re.search(r"\b(Syntax error|Expected token|Unexpected token)\b", ln, re.I)
+                  or ("Error:" in ln and not re.search(r"(qs\.Commons|qs\.Ui|Quickshell)", ln))
+              ]
+              if bad:
+                  print("qmllint reported fatal errors:", file=sys.stderr)
+                  for ln in bad:
+                      print("  " + ln, file=sys.stderr)
+                  sys.exit(1)
+          PY
           fi
           python3 - <<'PY'
           from pathlib import Path
 
+          pairs = {"}": "{", ")": "(", "]": "["}
           for name in ("BarWidget.qml", "Panel.qml"):
               src = Path(name).read_text(encoding="utf-8")
               assert "import QtQuick" in src, f"{name}: missing QtQuick import"
               assert "import qs.Commons" in src, f"{name}: missing qs.Commons import"
               assert "import qs.Ui" in src, f"{name}: missing qs.Ui import"
-              depth = 0
+              stack = []
               in_str = None
+              in_line_comment = False
+              in_block_comment = False
               escaped = False
-              for ch in src:
+              i = 0
+              n = len(src)
+              while i < n:
+                  ch = src[i]
+                  nxt = src[i + 1] if i + 1 < n else ""
+                  if in_line_comment:
+                      if ch == "\n":
+                          in_line_comment = False
+                      i += 1
+                      continue
+                  if in_block_comment:
+                      if ch == "*" and nxt == "/":
+                          in_block_comment = False
+                          i += 2
+                          continue
+                      i += 1
+                      continue
                   if in_str:
                       if escaped:
                           escaped = False
@@ -60,17 +99,114 @@ jobs:
                           escaped = True
                       elif ch == in_str:
                           in_str = None
+                      i += 1
+                      continue
+                  if ch == "/" and nxt == "/":
+                      in_line_comment = True
+                      i += 2
+                      continue
+                  if ch == "/" and nxt == "*":
+                      in_block_comment = True
+                      i += 2
                       continue
                   if ch in ('"', "'"):
                       in_str = ch
-                  elif ch == "{":
-                      depth += 1
-                  elif ch == "}":
-                      depth -= 1
-                      assert depth >= 0, f"{name}: negative brace depth"
-              assert depth == 0, f"{name}: unbalanced braces ({depth})"
+                  elif ch in "{([":
+                      stack.append(ch)
+                  elif ch in "})]":
+                      assert stack and stack[-1] == pairs[ch], f"{name}: mismatched '{ch}' at offset {i}"
+                      stack.pop()
+                  i += 1
+              assert not in_str, f"{name}: unterminated string"
+              assert not in_block_comment, f"{name}: unterminated block comment"
+              assert not stack, f"{name}: unclosed delimiters {stack}"
               print(f"QML structural check OK: {name}")
           PY
+
+  smoke-build-binaries:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read pinned upstream commits from arch/PKGBUILD
+        id: pins
+        run: |
+          xeno_sha=$(grep -E '^_commit=' arch/PKGBUILD | head -n1 | cut -d= -f2)
+          osfs_sha=$(grep -E '^_osfs_commit=' arch/PKGBUILD | head -n1 | cut -d= -f2)
+          test -n "$xeno_sha" && test -n "$osfs_sha"
+          echo "xeno_sha=$xeno_sha" >> "$GITHUB_OUTPUT"
+          echo "osfs_sha=$osfs_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout bahira/xeno at pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: bahira/xeno
+          ref: ${{ steps.pins.outputs.xeno_sha }}
+          path: _src/xeno
+
+      - name: Checkout bahira/xeno-osfs at pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: bahira/xeno-osfs
+          ref: ${{ steps.pins.outputs.osfs_sha }}
+          path: _src/xeno-osfs
+
+      - name: Smoke-build all x86_64 PKGBUILD targets & verify MCP/XNT1/XVM
+        run: |
+          set -euo pipefail
+          mkdir -p _build
+          common=(-O2 -ffp-contract=off -fopenmp -Wall -Wextra)
+          simd=(-mavx2 -mbmi2 -mfma)
+
+          # xeno-xpv4-mcp (AVX2 + scalar)
+          gcc "${common[@]}" "${simd[@]}" -I_src/xeno/core -std=c99 \
+            _src/xeno/tools/xeno_xpv4_mcp.c -o _build/xeno-xpv4-mcp -lm
+          gcc "${common[@]}" -DXENO_FORCE_SCALAR=1 -I_src/xeno/core -std=c99 \
+            _src/xeno/tools/xeno_xpv4_mcp.c -o _build/xeno-xpv4-mcp-scalar -lm
+
+          # xeno CLI
+          gcc "${common[@]}" "${simd[@]}" -I_src/xeno/core -I_src/xeno/cli -I_src/xeno/usecases/part3/external -DUNIFIED4K_LIB \
+            _src/xeno/cli/xeno.c _src/xeno/cli/xeno_bf16.c \
+            _src/xeno/cli/miniz/miniz.c _src/xeno/cli/miniz/miniz_tdef.c _src/xeno/cli/miniz/miniz_tinfl.c \
+            _src/xeno/usecases/part3/external/unified4k_selfspec.c -o _build/xeno -lm
+
+          # xeno-osfs (libxenofs.so, xenofs-pack, xvm-cli, libxeno_uffd.so)
+          gcc -O3 "${simd[@]}" -ffp-contract=off -fopenmp -I_src/xeno-osfs/core -shared -fPIC \
+            _src/xeno-osfs/osfs/libxenofs.c -o _build/libxenofs.so -ldl -lm
+          gcc -O3 "${simd[@]}" -ffp-contract=off -fopenmp -I_src/xeno-osfs/core \
+            _src/xeno-osfs/osfs/xenofs_pack.c -o _build/xenofs-pack -lm
+          gcc -std=c99 -O3 "${simd[@]}" -ffast-math -Wall -Wextra \
+            -I_src/xeno-osfs/osfs/xl_bridge -I_src/xeno-osfs/osfs/vm \
+            _src/xeno-osfs/osfs/vm/xvm_kernels.c _src/xeno-osfs/osfs/vm/xvm.c _src/xeno-osfs/osfs/vm/xvm_cli.c \
+            -o _build/xvm-cli -lm
+          gcc "${common[@]}" "${simd[@]}" -I_src/xeno-osfs/core -shared -fPIC \
+            _src/xeno-osfs/osfs/linux/xeno_uffd.c -o _build/libxeno_uffd.so -lm -lpthread
+
+          # Verify xeno-xpv4-mcp --health + 4-tool tools/list + XNT1 + xvm-cli
+          python3 - <<'PY'
+          import json, subprocess
+          hl = json.loads(subprocess.check_output(["_build/xeno-xpv4-mcp", "--health"], text=True))
+          assert hl["status"] == "ok", hl
+          assert isinstance(hl["simd"]["avx512"], bool), hl
+          assert isinstance(hl["simd"]["neon"], bool), hl
+          rpc_in = (
+              '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0.2.0"}}}\n'
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'
+          )
+          lines = subprocess.check_output(["_build/xeno-xpv4-mcp", "--mcp"], input=rpc_in, text=True).strip().splitlines()
+          tools = [t["name"] for t in json.loads(lines[-1])["result"]["tools"]]
+          assert len(tools) == 4 and "xpv4_plato_search_mmap" in tools, tools
+          hl_s = json.loads(subprocess.check_output(["_build/xeno-xpv4-mcp-scalar", "--health"], text=True))
+          assert hl_s["simd"]["force_scalar"] is True, hl_s
+          print("MCP AVX2/scalar + 4 tools OK:", tools)
+          PY
+          grep -aq "XNT1" _build/libxenofs.so
+          test -x _build/xvm-cli
+          test -x _build/xenofs-pack
+          test -x _build/xeno
+          test -f _build/libxeno_uffd.so
+          echo "All PKGBUILD targets built and verified!"
 
   validate-pkgbuild:
     runs-on: ubuntu-latest

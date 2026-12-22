@@ -2,8 +2,8 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 
-// Compact Omarchy bar pill for local XENO BF16, XPv4 MCP, XENO-OS VFS,
-// and self-hosted local OpenAI / llama.cpp endpoint telemetry.
+// Compact Omarchy bar pill for local XENO BF16, XPv4 MCP, XENO-OS VFS
+// (XNT1/Lazarus), XVM v4/v5, XL, and local OpenAI / llama.cpp endpoint telemetry.
 //
 // Left click toggles the detail panel, right click refreshes telemetry,
 // and middle click runs an on-demand xeno-xpv4-mcp health probe.

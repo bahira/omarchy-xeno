@@ -1,6 +1,6 @@
 pkgbase = xeno-xpv4-mcp
-	pkgdesc = XENO XPv4 exact vector MCP server, lossless BF16 CLI, and XENO-OS transparent VFS
-	pkgver = 0.9.1
+	pkgdesc = XENO XPv4 exact vector MCP server, lossless BF16 CLI, XENO-OS VFS (XNT1/Lazarus), and XVM v4 CLI
+	pkgver = 1.0.1
 	pkgrel = 1
 	url = https://github.com/bahira/xeno
 	arch = x86_64
@@ -11,8 +11,11 @@ pkgbase = xeno-xpv4-mcp
 	depends = glibc
 	depends = gcc-libs
 	provides = xenofs
+	provides = xvm-cli
 	conflicts = xenofs
-	source = xeno::git+https://github.com/bahira/xeno.git#commit=0b96bd5cc90cae221fd3707bbff661250aa411db
+	source = xeno::git+https://github.com/bahira/xeno.git#commit=435705a686df5d68c94857071d48ae741e10cd1a
+	source = xeno-osfs::git+https://github.com/bahira/xeno-osfs.git#commit=ce44942a269596e524dfecc48b9d0b7c84d7cf61
+	sha256sums = SKIP
 	sha256sums = SKIP
 
 pkgname = xeno-xpv4-mcp

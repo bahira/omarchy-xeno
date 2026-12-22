@@ -1,58 +1,117 @@
 # Maintainer: Romain Abdel-Aal (bahira) <https://github.com/bahira>
 pkgname=xeno-xpv4-mcp
-pkgver=0.9.1
+pkgver=1.0.1
 pkgrel=1
-_commit=0b96bd5cc90cae221fd3707bbff661250aa411db
-pkgdesc='XENO XPv4 exact vector MCP server, lossless BF16 CLI, and XENO-OS transparent VFS'
+_commit=435705a686df5d68c94857071d48ae741e10cd1a
+_osfs_commit=ce44942a269596e524dfecc48b9d0b7c84d7cf61
+pkgdesc='XENO XPv4 exact vector MCP server, lossless BF16 CLI, XENO-OS VFS (XNT1/Lazarus), and XVM v4 CLI'
 arch=('x86_64' 'aarch64')
 url='https://github.com/bahira/xeno'
 license=('MIT')
 depends=('glibc' 'gcc-libs')
 makedepends=('git' 'gcc')
-provides=('xenofs')
+provides=('xenofs' 'xvm-cli')
 conflicts=('xenofs')
-source=("xeno::git+https://github.com/bahira/xeno.git#commit=${_commit}")
-sha256sums=('SKIP')
+source=(
+  "xeno::git+https://github.com/bahira/xeno.git#commit=${_commit}"
+  "xeno-osfs::git+https://github.com/bahira/xeno-osfs.git#commit=${_osfs_commit}"
+)
+sha256sums=('SKIP' 'SKIP')
 
 build() {
-  cd "${srcdir}/xeno"
-
-  local common_flags=(-O2 -ffp-contract=off -fopenmp -Wall -Wextra -Icore)
+  local common_flags=(-O2 -ffp-contract=off -fopenmp -Wall -Wextra)
   local simd_flags=()
   if [[ $CARCH == "x86_64" ]]; then
     simd_flags=(-mavx2 -mbmi2 -mfma)
-  else
-    simd_flags=(-DXENO_FORCE_SCALAR)
   fi
 
-  mkdir -p build
+  mkdir -p "${srcdir}/build"
 
-  if [[ -f tools/xeno_xpv4_mcp.c ]]; then
-    gcc "${common_flags[@]}" "${simd_flags[@]}" -std=c99 \
-      tools/xeno_xpv4_mcp.c -o build/xeno-xpv4-mcp -lm
-  fi
+  # 1. Standalone XPv4 + BF16 MCP server (x86_64 AVX2/BMI2/FMA and aarch64 NEON)
+  (
+    cd "${srcdir}/xeno"
+    gcc "${common_flags[@]}" "${simd_flags[@]}" -Icore -std=c99 \
+      tools/xeno_xpv4_mcp.c -o "${srcdir}/build/xeno-xpv4-mcp" -lm
 
-  if [[ $CARCH == "x86_64" ]]; then
+    # xeno CLI pulls unified4k_selfspec.c (<immintrin.h>), currently x86_64 only
+    if [[ $CARCH == "x86_64" ]]; then
+      gcc "${common_flags[@]}" "${simd_flags[@]}" -Icore -Icli -Iusecases/part3/external -DUNIFIED4K_LIB \
+        cli/xeno.c cli/xeno_bf16.c cli/miniz/miniz.c cli/miniz/miniz_tdef.c cli/miniz/miniz_tinfl.c \
+        usecases/part3/external/unified4k_selfspec.c -o "${srcdir}/build/xeno" -lm
+    fi
+  )
+
+  # 2. XENO-OS VFS (XNT1 + fileno + Lazarus) & XVM v4 CLI (x86_64 AVX2 and aarch64 NEON)
+  (
+    cd "${srcdir}/xeno-osfs"
     gcc -O3 "${simd_flags[@]}" -ffp-contract=off -fopenmp -Icore -shared -fPIC \
-      osfs/libxenofs.c -o build/libxenofs.so -ldl -lm
+      osfs/libxenofs.c -o "${srcdir}/build/libxenofs.so" -ldl -lm
     gcc -O3 "${simd_flags[@]}" -ffp-contract=off -fopenmp -Icore \
-      osfs/xenofs_pack.c -o build/xenofs-pack -lm
-    gcc "${common_flags[@]}" "${simd_flags[@]}" -shared -fPIC \
-      osfs/linux/xeno_uffd.c -o build/libxeno_uffd.so -lm -lpthread
-    gcc "${common_flags[@]}" "${simd_flags[@]}" -Icli -Iusecases/part3/external -DUNIFIED4K_LIB \
-      cli/xeno.c cli/xeno_bf16.c cli/miniz/miniz.c cli/miniz/miniz_tdef.c cli/miniz/miniz_tinfl.c \
-      usecases/part3/external/unified4k_selfspec.c -o build/xeno -lm
-  fi
+      osfs/xenofs_pack.c -o "${srcdir}/build/xenofs-pack" -lm
+    gcc -std=c99 -O3 "${simd_flags[@]}" -ffast-math -Wall -Wextra \
+      -Iosfs/xl_bridge -Iosfs/vm \
+      osfs/vm/xvm_kernels.c osfs/vm/xvm.c osfs/vm/xvm_cli.c \
+      -o "${srcdir}/build/xvm-cli" -lm
+    if [[ $CARCH == "x86_64" ]]; then
+      gcc "${common_flags[@]}" "${simd_flags[@]}" -Icore -shared -fPIC \
+        osfs/linux/xeno_uffd.c -o "${srcdir}/build/libxeno_uffd.so" -lm -lpthread
+    fi
+  )
 
-  cat > build/xenofs <<'EOF'
+  cat > "${srcdir}/build/xenofs" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+
+usage() {
+  cat >&2 <<'USAGE'
+Usage: xenofs [--lazy [MB]] [--lazarus] [--hotset 1|2] [--] <command> [args...]
+USAGE
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --lazy)
+      export XENO_OS_LAZY_MIN=0
+      if [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]]; then
+        export XENO_OS_LAZY_WINDOW_MB="$2"
+        shift 2
+      else
+        export XENO_OS_LAZY_WINDOW_MB="${XENO_OS_LAZY_WINDOW_MB:-64}"
+        shift
+      fi
+      ;;
+    --lazarus)
+      export XENO_OS_HEAL=1
+      shift
+      ;;
+    --hotset)
+      if [[ $# -lt 2 || ! "$2" =~ ^[12]$ ]]; then
+        echo "xenofs: --hotset expects 1 or 2" >&2
+        exit 2
+      fi
+      export XENO_OS_HOTSET="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
 if [[ $# -eq 0 ]]; then
-  echo "Usage: xenofs <command> [args...]" >&2
+  usage
   exit 2
 fi
 if [[ ! -f /usr/lib/libxenofs.so ]]; then
-  echo "xenofs: /usr/lib/libxenofs.so is only built on x86_64 AVX2 hosts" >&2
+  echo "xenofs: /usr/lib/libxenofs.so not found" >&2
   exit 1
 fi
 export LD_PRELOAD="/usr/lib/libxenofs.so${LD_PRELOAD:+:$LD_PRELOAD}"
@@ -61,24 +120,18 @@ EOF
 }
 
 package() {
-  cd "${srcdir}/xeno"
+  install -Dm755 "${srcdir}/build/xeno-xpv4-mcp" "${pkgdir}/usr/bin/xeno-xpv4-mcp"
+  install -Dm755 "${srcdir}/build/xenofs" "${pkgdir}/usr/bin/xenofs"
+  install -Dm755 "${srcdir}/build/xenofs-pack" "${pkgdir}/usr/bin/xenofs-pack"
+  install -Dm755 "${srcdir}/build/xvm-cli" "${pkgdir}/usr/bin/xvm-cli"
+  install -Dm755 "${srcdir}/build/libxenofs.so" "${pkgdir}/usr/lib/libxenofs.so"
 
-  if [[ -f build/xeno-xpv4-mcp ]]; then
-    install -Dm755 build/xeno-xpv4-mcp "${pkgdir}/usr/bin/xeno-xpv4-mcp"
+  if [[ -f "${srcdir}/build/xeno" ]]; then
+    install -Dm755 "${srcdir}/build/xeno" "${pkgdir}/usr/bin/xeno"
   fi
-  if [[ -f build/xenofs-pack ]]; then
-    install -Dm755 build/xenofs-pack "${pkgdir}/usr/bin/xenofs-pack"
-  fi
-  if [[ -f build/xeno ]]; then
-    install -Dm755 build/xeno "${pkgdir}/usr/bin/xeno"
-  fi
-  if [[ -f build/libxenofs.so ]]; then
-    install -Dm755 build/libxenofs.so "${pkgdir}/usr/lib/libxenofs.so"
-  fi
-  if [[ -f build/libxeno_uffd.so ]]; then
-    install -Dm755 build/libxeno_uffd.so "${pkgdir}/usr/lib/libxeno_uffd.so"
+  if [[ -f "${srcdir}/build/libxeno_uffd.so" ]]; then
+    install -Dm755 "${srcdir}/build/libxeno_uffd.so" "${pkgdir}/usr/lib/libxeno_uffd.so"
   fi
 
-  install -Dm755 build/xenofs "${pkgdir}/usr/bin/xenofs"
-  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${srcdir}/xeno/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "dev.bahira.xeno",
   "name": "XENO",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Romain Abdel-Aal (bahira)",
   "license": "MIT",
-  "description": "Local XENO BF16, XPv4 exact vector retrieval, XENO-OS VFS, and local LLM endpoint telemetry for Omarchy.",
+  "description": "Local XENO BF16, XPv4 exact vector retrieval, XENO-OS VFS (XNT1/Lazarus), XVM v4/v5, XL, xeno_py, xeno-audit, and local LLM endpoint telemetry for Omarchy.",
   "kinds": [
     "bar-widget",
     "panel"
@@ -16,12 +16,15 @@
   },
   "barWidget": {
     "displayName": "XENO",
-    "description": "Compact status pill and detail panel for local OpenAI/llama.cpp endpoints, xeno-xpv4-mcp, xenocodec, and XENO-OS VFS.",
+    "description": "Compact status pill and detail panel for local OpenAI/llama.cpp endpoints, xeno-xpv4-mcp, xeno_py/xenocodec, XENO-OS VFS (XNT1/Lazarus), XVM v4/v5, XL, and xeno-audit.",
     "category": "AI",
     "aliases": [
       "xeno",
       "xpv4",
       "xenofs",
+      "xvm",
+      "xl",
+      "xnt1",
       "local-ai"
     ],
     "allowMultiple": false,
@@ -30,7 +33,9 @@
       "refreshIntervalSec": 15,
       "compactLabel": true,
       "showEndpointCount": true,
-      "xpv4IndexPath": ""
+      "xpv4IndexPath": "",
+      "xenofsLazyWindowMb": 64,
+      "xenofsLazarusHeal": true
     },
     "schema": [
       {
@@ -57,8 +62,23 @@
       {
         "key": "xpv4IndexPath",
         "type": "path",
-        "label": "Default .xpv4 index path",
+        "label": "Default container path (.xpv4, .xeno, .xnt, .xpte, .plato, .xv)",
         "defaultValue": ""
+      },
+      {
+        "key": "xenofsLazyWindowMb",
+        "type": "integer",
+        "label": "XENO-OS lazy memfd window (MiB)",
+        "min": 1,
+        "max": 4096,
+        "step": 16,
+        "defaultValue": 64
+      },
+      {
+        "key": "xenofsLazarusHeal",
+        "type": "boolean",
+        "label": "Enable XENO-LAZARUS (CRC32C) in xenofs snippet",
+        "defaultValue": true
       }
     ]
   }
